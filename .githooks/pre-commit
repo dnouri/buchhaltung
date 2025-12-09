@@ -1,0 +1,19 @@
+#!/bin/bash
+# Pre-commit hook for buchhaltung
+# Runs linting, formatting check, type checking, and tests
+
+set -e
+
+echo "🔍 Running ruff check..."
+uv run ruff check src/ tests/
+
+echo "🎨 Checking formatting..."
+uv run ruff format --check src/ tests/
+
+echo "📝 Running mypy..."
+uv run mypy src/
+
+echo "🧪 Running tests..."
+uv run pytest -q
+
+echo "✅ All checks passed!"

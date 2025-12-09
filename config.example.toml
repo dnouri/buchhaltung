@@ -1,0 +1,163 @@
+# =============================================================================
+# Buchhaltung Configuration Example
+# =============================================================================
+#
+# Copy this file to config.toml and customize for your needs.
+#
+# This tool scans your Gmail for invoice emails, labels them, downloads
+# PDFs (or converts HTML invoices to PDF), and organizes them into
+# quarterly folders for easy bookkeeping.
+#
+# =============================================================================
+
+[gmail]
+# The Gmail label to apply to business invoices.
+# Create this label in Gmail first, then reference it here.
+# Tip: Use an emoji prefix for easy visual identification.
+label = "💼 Business"
+
+[output]
+# Base directory for saving invoices.
+# Files will be organized into quarterly subfolders: 2025-q1/, 2025-q2/, etc.
+# Use an absolute path to your bookkeeping folder.
+base_dir = "/path/to/your/invoices"
+
+# =============================================================================
+# Search Queries
+# =============================================================================
+#
+# Each [[searches]] entry defines a Gmail query to find potential invoices.
+# The tool automatically appends:
+#   - Date range (after:YYYY-MM-DD before:YYYY-MM-DD)
+#   - Label exclusion (-label:"Your Label") to skip already-processed emails
+#
+# Gmail search operators: https://support.google.com/mail/answer/7190
+#
+# =============================================================================
+
+# --- General invoice keywords ---
+# These catch most invoices regardless of sender
+
+[[searches]]
+# English invoices with attachments
+query = "subject:invoice has:attachment filename:pdf"
+
+[[searches]]
+# English receipts
+query = "subject:receipt has:attachment filename:pdf"
+
+[[searches]]
+# Common billing notifications
+query = "subject:\"payment received\" OR subject:\"payment confirmation\""
+
+# --- Phrase-based queries (recommended for non-English) ---
+# These are more precise and catch specific invoice patterns
+
+[[searches]]
+# German: "Rechnung" = invoice
+query = "subject:Rechnung has:attachment"
+
+[[searches]]
+# Swedish: "faktura" = invoice
+query = "subject:faktura"
+
+[[searches]]
+# French: "facture" = invoice
+query = "subject:facture has:attachment"
+
+[[searches]]
+# Spanish: "factura" = invoice
+query = "subject:factura has:attachment"
+
+# --- Vendor-specific queries ---
+# For vendors with non-standard email subjects
+
+[[searches]]
+# Cloud providers often use specific phrasing
+query = "from:aws.amazon.com subject:\"billing statement\""
+
+[[searches]]
+# Some vendors send from specific domains
+query = "from:billing@stripe.com"
+
+[[searches]]
+# Subscription services
+query = "from:noreply@github.com subject:receipt"
+
+# --- Catch-all (backup) ---
+
+[[searches]]
+# Any PDF with invoice-related words in subject
+# -in:sent excludes your own outgoing emails
+query = "has:attachment filename:pdf subject:(invoice OR receipt OR billing) -in:sent"
+
+# =============================================================================
+# Vendor Rules (Optional)
+# =============================================================================
+#
+# Override automatic vendor name detection for specific senders.
+# Only needed when the automatic heuristics produce wrong results.
+#
+# The tool automatically extracts vendor names from:
+#   1. Sender display name (e.g., "Acme Corp <billing@acme.com>" → "Acme Corp")
+#   2. Capitalized words in subject line
+#   3. Email domain (e.g., "@acme.com" → "Acme")
+#
+# Use vendor_rules when:
+#   - Sender name is generic (e.g., "noreply", "service")
+#   - Emails come through an invoicing platform (the real vendor is hidden)
+#   - You want to normalize vendor names (e.g., "E.ON" instead of "EON")
+#
+# Matching:
+#   - "contains" is matched case-insensitively against sender name AND email
+#   - First matching rule wins (put specific rules first)
+#
+# =============================================================================
+
+# Example: Sender name is just "service" but domain reveals the vendor
+[[vendor_rules]]
+contains = "@paypal"
+vendor = "PayPal"
+
+# Example: Invoices come through a billing platform, not directly from vendor
+# When email is from "invoiceplatform.com", you want the actual vendor name
+[[vendor_rules]]
+contains = "invoiceplatform.com"
+vendor = "Your Actual Vendor"
+
+# Example: Fix capitalization or formatting
+[[vendor_rules]]
+contains = "eon.de"
+vendor = "E.ON"
+
+# Example: Multiple brands under one company
+[[vendor_rules]]
+contains = "@google"
+vendor = "Google"
+
+# =============================================================================
+# Tips for Effective Configuration
+# =============================================================================
+#
+# 1. START SIMPLE
+#    Begin with just a few search queries. Add more as you discover
+#    invoice emails that weren't caught.
+#
+# 2. USE DRY-RUN
+#    Always test with --dry-run first:
+#    $ buchhaltung scan --from 2025-01-01 --dry-run
+#
+# 3. BE SPECIFIC
+#    Prefer "from:vendor.com subject:invoice" over just "from:vendor.com"
+#    to avoid false positives.
+#
+# 4. CHECK VENDOR NAMES
+#    After scanning, review the generated filenames. If vendor names
+#    look wrong, add a vendor_rule to fix them.
+#
+# 5. QUARTERLY WORKFLOW
+#    Run at the end of each quarter:
+#    $ buchhaltung scan --from 2025-01-01 --to 2025-03-31
+#    $ buchhaltung download --from 2025-01-01 --to 2025-03-31
+#
+# =============================================================================

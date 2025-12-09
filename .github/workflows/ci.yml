@@ -1,0 +1,76 @@
+name: CI
+
+on: [push, pull_request]
+
+permissions:
+  contents: write        # needed to update the coverage data branch
+  pull-requests: write   # needed for PR coverage comments
+  checks: write          # for test-reporter Check
+  actions: read          # allow reading artifacts in follow-up workflows
+
+jobs:
+  test:
+    name: Test & Coverage
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: "uv.lock"
+
+      - name: Set up Python
+        run: uv python install 3.13
+
+      - name: Install dependencies
+        run: uv sync --dev
+
+      - name: Run tests with coverage
+        run: |
+          uv run pytest -v \
+            --cov=buchhaltung \
+            --cov-report=xml \
+            --cov-report=html \
+            --cov-report=term \
+            --junitxml=test-results.xml
+
+      - name: Upload coverage artifacts
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: coverage-report
+          path: |
+            .coverage
+            coverage.xml
+            htmlcov/
+          include-hidden-files: true
+          retention-days: 30
+
+      - name: Publish test results
+        uses: dorny/test-reporter@v1
+        if: always()
+        with:
+          name: Test Results
+          path: test-results.xml
+          reporter: java-junit
+
+      # On PRs: compute the PR comment body and save it as an artifact.
+      # On default branch pushes: update the coverage badge/data branch.
+      - name: Coverage analysis
+        id: cov
+        uses: py-cov-action/python-coverage-comment-action@v3
+        with:
+          GITHUB_TOKEN: ${{ github.token }}
+          ANNOTATE_MISSING_LINES: true
+          ANNOTATION_TYPE: warning
+
+      - name: Store PR comment artifact
+        if: steps.cov.outputs.COMMENT_FILE_WRITTEN == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: python-coverage-comment-action
+          path: python-coverage-comment-action.txt
